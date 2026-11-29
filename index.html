@@ -1,0 +1,2098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perplexity &amp; Token Probability Workstation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-paper: #F3F2EE;
+      --bg-panel: #FAF9F6;
+      --bg-inset: #ECEAE4;
+      --border-hairline: #D6D3CB;
+      --border-strong: #A8A29E;
+      --ink-primary: #141413;
+      --ink-secondary: #57534E;
+      --ink-muted: #78716C;
+      --signal-vermilion: #E03E1A;
+      --signal-vermilion-tint: rgba(224, 62, 26, 0.08);
+      --cobalt-ink: #1E40AF;
+      --cobalt-tint: rgba(30, 64, 175, 0.07);
+      --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+      --font-sans: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Monospace tabular numbers everywhere numbers, tokens, or formulas appear */
+    .mono,
+    code,
+    kbd,
+    input[type="number"],
+    .num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .page-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      border-left: 1px solid var(--border-hairline);
+      border-right: 1px solid var(--border-hairline);
+      background-color: var(--bg-paper);
+      min-height: 100vh;
+    }
+
+    /* Top Instrument Masthead */
+    .masthead {
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .masthead-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px 16px;
+      padding: 8px 24px;
+      border-bottom: 1px solid var(--border-hairline);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+
+    .masthead-meta-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .masthead-main {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px 24px;
+      padding: 20px 24px 18px;
+    }
+
+    .masthead-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: clamp(2rem, 3.3vw, 2.95rem);
+      line-height: 1.04;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+    }
+
+    .masthead-subtitle {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--ink-secondary);
+      max-width: 62ch;
+    }
+
+    .masthead-formula-box {
+      padding: 10px 14px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-paper);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-primary);
+      white-space: nowrap;
+    }
+
+    .masthead-formula-label {
+      display: block;
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+      margin-bottom: 2px;
+    }
+
+    /* Workstation Two-Column Bands */
+    .workstation-band {
+      display: grid;
+      grid-template-columns: minmax(380px, 42%) 1fr;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .col-left {
+      border-right: 1px solid var(--border-hairline);
+      background-color: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .col-right {
+      background-color: var(--bg-paper);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .module-block {
+      padding: 22px 24px;
+    }
+
+    .module-block + .module-block {
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    /* Module Header with Swiss Index Numbering */
+    .module-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .module-heading-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .module-index {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--signal-vermilion);
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border: 1px solid var(--signal-vermilion);
+      background-color: var(--signal-vermilion-tint);
+      flex-shrink: 0;
+    }
+
+    .module-index.cobalt {
+      color: var(--cobalt-ink);
+      border-color: var(--cobalt-ink);
+      background-color: var(--cobalt-tint);
+    }
+
+    .module-title {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+    }
+
+    .module-kicker {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    /* Status Pill (flat Swiss hardware indicator, zero glow) */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-paper);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background-color: var(--ink-muted);
+      display: inline-block;
+    }
+
+    .status-badge.is-loading .status-dot {
+      background-color: var(--cobalt-ink);
+    }
+
+    .status-badge.is-ready .status-dot {
+      background-color: var(--signal-vermilion);
+    }
+
+    .status-badge.is-offline .status-dot {
+      background-color: var(--ink-primary);
+    }
+
+    /* Form Controls */
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ink-secondary);
+      margin-bottom: 6px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .text-input,
+    .num-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 2px;
+      background-color: #FFFFFF;
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      transition: border-color 0.12s ease;
+    }
+
+    .text-input:focus,
+    .num-input:focus {
+      border-color: var(--ink-primary);
+      box-shadow: inset 0 0 0 1px var(--ink-primary);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 16px;
+      border: 1px solid var(--ink-primary);
+      border-radius: 2px;
+      background-color: var(--ink-primary);
+      color: var(--bg-panel);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background-color: var(--signal-vermilion);
+      border-color: var(--signal-vermilion);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--ink-primary);
+      border-color: var(--ink-primary);
+      color: var(--bg-panel);
+    }
+
+    .btn-cobalt {
+      background-color: var(--cobalt-ink);
+      border-color: var(--cobalt-ink);
+      color: #FFFFFF;
+    }
+
+    .btn-cobalt:hover:not(:disabled) {
+      background-color: var(--ink-primary);
+      border-color: var(--ink-primary);
+    }
+
+    /* Specimen Chips */
+    .specimens-wrap {
+      margin-top: 14px;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .specimen-chip {
+      padding: 5px 9px;
+      border: 1px solid var(--border-hairline);
+      border-radius: 2px;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .specimen-chip:hover {
+      border-color: var(--ink-primary);
+    }
+
+    .specimen-chip.is-active {
+      border-color: var(--signal-vermilion);
+      background-color: var(--signal-vermilion-tint);
+      color: var(--signal-vermilion);
+      font-weight: 600;
+    }
+
+    /* Linear Progress Bar (strictly flat Swiss instrument track) */
+    .progress-panel {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-paper);
+      display: none;
+    }
+
+    .progress-panel.is-visible {
+      display: block;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      margin-bottom: 6px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      background-color: var(--border-hairline);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--signal-vermilion);
+      transition: width 0.12s linear;
+    }
+
+    /* Calm Offline / Protocol Fallback Notice */
+    .notice-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--cobalt-ink);
+      background-color: var(--bg-paper);
+      font-size: 12.5px;
+      color: var(--ink-primary);
+      display: none;
+    }
+
+    .notice-box.is-visible {
+      display: block;
+    }
+
+    .notice-title {
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--cobalt-ink);
+      margin: 0 0 4px;
+    }
+
+    .notice-box p {
+      margin: 0;
+      color: var(--ink-secondary);
+    }
+
+    .notice-box code {
+      background-color: var(--bg-inset);
+      padding: 1px 5px;
+      border: 1px solid var(--border-hairline);
+      color: var(--ink-primary);
+      font-size: 11.5px;
+    }
+
+    /* Telemetry Strip inside Module 01 */
+    .telemetry-grid {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-paper);
+    }
+
+    .telemetry-cell {
+      padding: 10px 12px;
+      border-right: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .telemetry-cell:nth-child(2n) {
+      border-right: none;
+    }
+
+    .telemetry-cell:nth-last-child(-n+2) {
+      border-bottom: none;
+    }
+
+    .telemetry-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+      margin-bottom: 2px;
+    }
+
+    .telemetry-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .telemetry-value.is-vermilion {
+      color: var(--signal-vermilion);
+    }
+
+    /* Precision Data Table (Module 02 & Sandbox Ledger) */
+    .ledger-wrap {
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-panel);
+      overflow-x: auto;
+    }
+
+    .ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .ledger-table th {
+      padding: 9px 12px;
+      text-align: left;
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+      background-color: var(--bg-inset);
+      border-bottom: 1px solid var(--border-hairline);
+      white-space: nowrap;
+    }
+
+    .ledger-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+      vertical-align: middle;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ledger-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .ledger-table tbody tr:hover {
+      background-color: rgba(214, 211, 203, 0.22);
+    }
+
+    .col-idx {
+      width: 44px;
+      color: var(--ink-muted);
+      font-size: 11.5px;
+    }
+
+    .col-num {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .ledger-table th.col-num {
+      text-align: right;
+    }
+
+    .col-weight {
+      width: 150px;
+      min-width: 110px;
+    }
+
+    /* Token Pill with visible whitespace glyph styling */
+    .token-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border: 1px solid var(--border-strong);
+      border-radius: 2px;
+      background-color: #FFFFFF;
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: pre;
+    }
+
+    .token-ws {
+      color: var(--signal-vermilion);
+      opacity: 0.7;
+    }
+
+    .token-id-tag {
+      margin-left: 6px;
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+
+    .prob-sub {
+      display: block;
+      font-size: 10.5px;
+      color: var(--ink-muted);
+    }
+
+    .micro-bar-track {
+      width: 100%;
+      height: 6px;
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-hairline);
+      overflow: hidden;
+    }
+
+    .micro-bar-fill {
+      height: 100%;
+      background-color: var(--cobalt-ink);
+    }
+
+    .micro-bar-fill.is-high-surprisal {
+      background-color: var(--signal-vermilion);
+    }
+
+    /* Empty Ledger Placeholder */
+    .empty-state {
+      padding: 28px 18px;
+      text-align: center;
+      color: var(--ink-secondary);
+      font-size: 13px;
+    }
+
+    .empty-state strong {
+      color: var(--ink-primary);
+    }
+
+    /* Step-by-Step Mathematical Proof Block */
+    .proof-block {
+      margin-top: 16px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-panel);
+    }
+
+    .proof-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background-color: var(--bg-inset);
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+
+    .proof-steps {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+
+    .proof-step {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 10px;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      align-items: baseline;
+    }
+
+    .proof-step:last-child {
+      border-bottom: none;
+    }
+
+    .proof-step-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .proof-step-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-secondary);
+      margin-bottom: 3px;
+    }
+
+    .proof-math {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      color: var(--ink-primary);
+      word-break: break-word;
+    }
+
+    .proof-math .ppl-highlight {
+      color: var(--signal-vermilion);
+      font-weight: 700;
+      font-size: 16px;
+      padding: 1px 6px;
+      border: 1px solid var(--signal-vermilion);
+      background-color: var(--signal-vermilion-tint);
+    }
+
+    .proof-translation {
+      font-size: 13.5px;
+      color: var(--ink-primary);
+      line-height: 1.5;
+    }
+
+    .proof-translation strong {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--signal-vermilion);
+    }
+
+    /* Next-Token Prediction Bar Chart (Top 8) */
+    .chart-section {
+      margin-top: 18px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-panel);
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background-color: var(--bg-inset);
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+
+    .chart-rows {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .chart-row {
+      display: grid;
+      grid-template-columns: 24px 128px 1fr 118px;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+    }
+
+    .chart-rank {
+      color: var(--ink-muted);
+      font-size: 11px;
+    }
+
+    .chart-row.is-top .chart-rank {
+      color: var(--signal-vermilion);
+      font-weight: 700;
+    }
+
+    .chart-token-cell {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chart-bar-track {
+      height: 12px;
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-hairline);
+      position: relative;
+    }
+
+    .chart-bar-fill {
+      height: 100%;
+      background-color: #44403C;
+    }
+
+    .chart-row.is-top .chart-bar-fill {
+      background-color: var(--signal-vermilion);
+    }
+
+    .chart-val {
+      text-align: right;
+      color: var(--ink-secondary);
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+
+    .chart-row.is-top .chart-val {
+      color: var(--signal-vermilion);
+      font-weight: 700;
+    }
+
+    /* Module 03: Manual Probability Sandbox Controls */
+    .presets-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .sandbox-list {
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-paper);
+    }
+
+    .sandbox-row {
+      display: grid;
+      grid-template-columns: 28px minmax(88px, 110px) 1fr 86px 28px;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .sandbox-row:last-child {
+      border-bottom: none;
+    }
+
+    .sandbox-idx {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .sandbox-token-input {
+      height: 30px;
+      padding: 0 7px;
+      border: 1px solid var(--border-hairline);
+      border-radius: 2px;
+      background-color: #FFFFFF;
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .sandbox-token-input:focus {
+      outline: none;
+      border-color: var(--ink-primary);
+    }
+
+    /* Precision range slider */
+    .prob-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: var(--border-strong);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .prob-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 16px;
+      background: var(--ink-primary);
+      border: 1px solid var(--ink-primary);
+      border-radius: 1px;
+      cursor: ew-resize;
+    }
+
+    .prob-slider::-webkit-slider-thumb:hover {
+      background: var(--signal-vermilion);
+      border-color: var(--signal-vermilion);
+    }
+
+    .prob-slider::-moz-range-thumb {
+      width: 12px;
+      height: 16px;
+      background: var(--ink-primary);
+      border: 1px solid var(--ink-primary);
+      border-radius: 1px;
+      cursor: ew-resize;
+    }
+
+    .sandbox-num-input {
+      height: 30px;
+      padding: 0 6px;
+      border: 1px solid var(--border-hairline);
+      border-radius: 2px;
+      background-color: #FFFFFF;
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      text-align: right;
+      width: 100%;
+    }
+
+    .sandbox-num-input:focus {
+      outline: none;
+      border-color: var(--ink-primary);
+    }
+
+    .remove-btn {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 2px;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .remove-btn:hover:not(:disabled) {
+      color: var(--signal-vermilion);
+      border-color: var(--signal-vermilion);
+      background-color: var(--signal-vermilion-tint);
+    }
+
+    .remove-btn:disabled {
+      opacity: 0.25;
+      cursor: not-allowed;
+    }
+
+    .sandbox-actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sandbox-hint {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    /* Module 04: Reverse Perplexity Solver */
+    .solver-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .solver-readout {
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-paper);
+      margin-bottom: 12px;
+    }
+
+    .solver-readout-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .solver-readout-row:last-child {
+      border-bottom: none;
+    }
+
+    .solver-readout-label {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+
+    .solver-readout-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cobalt-ink);
+    }
+
+    .solver-readout-val.is-vermilion {
+      color: var(--signal-vermilion);
+    }
+
+    .solver-note {
+      margin: 0 0 12px;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+
+    /* Sandbox Verification Table in Band 2 Right */
+    .section-subbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+
+    /* Footer */
+    .footer-strip {
+      padding: 12px 24px;
+      background-color: var(--bg-panel);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px 16px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    /* Responsive Collapse */
+    @media (max-width: 980px) {
+      .workstation-band {
+        grid-template-columns: 1fr;
+      }
+
+      .col-left {
+        border-right: none;
+        border-bottom: 1px solid var(--border-hairline);
+      }
+
+      .masthead-main,
+      .masthead-meta,
+      .module-block {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+
+      .chart-row {
+        grid-template-columns: 22px 96px 1fr 98px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .input-row,
+      .solver-grid {
+        grid-template-columns: 1fr;
+        flex-direction: column;
+      }
+
+      .sandbox-row {
+        grid-template-columns: 24px 1fr 78px 26px;
+      }
+
+      .sandbox-row .prob-slider {
+        grid-column: 1 / -1;
+        order: 5;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- MASTHEAD -->
+    <header class="masthead">
+      <div class="masthead-meta">
+        <div class="masthead-meta-group">
+          <span>SPEC. NO. PPL-04 // ARCHIVAL ENTROPY WORKSTATION</span>
+          <span>MODEL: XENOVA/DISTILGPT2 (Q8)</span>
+        </div>
+        <div class="masthead-meta-group">
+          <span>BOS_ID: 50256</span>
+          <span>ARITHMETIC: LOG-SPACE STABLE</span>
+        </div>
+      </div>
+      <div class="masthead-main">
+        <div>
+          <h1 class="masthead-title">Perplexity &amp; Token Probability Workstation</h1>
+          <p class="masthead-subtitle">
+            Inspect exact causal token probabilities, surprisal branching factors (1/P), and N-th root perplexity in real time using client-side DistilGPT-2 and a synchronized probability lab.
+          </p>
+        </div>
+        <div class="masthead-formula-box">
+          <span class="masthead-formula-label">Geometric Mean Definition</span>
+          PPL(W) = ( ∏ᵢ₌₁ᴺ 1 / P(wᵢ | w&lt;ᵢ) )^(1/N)
+        </div>
+      </div>
+    </header>
+
+    <!-- BAND 1: MODULE 01 (INPUT & INFERENCE) | MODULE 02 (LEDGER, PROOF & TOP-8 CHART) -->
+    <section class="workstation-band" aria-label="Neural Inference Bench">
+      <!-- MODULE 01 -->
+      <div class="col-left">
+        <div class="module-block">
+          <div class="module-header">
+            <div>
+              <div class="module-heading-wrap">
+                <span class="module-index">01</span>
+                <h2 class="module-title">Live Model Sentence Analyzer</h2>
+              </div>
+              <p class="module-kicker">DistilGPT-2 (Q8) conditional probabilities via logSoftmax</p>
+            </div>
+            <span id="model-status-badge" class="status-badge">
+              <span class="status-dot"></span>
+              <span id="model-status-text">Idle</span>
+            </span>
+          </div>
+
+          <label class="field-label" for="sentence-input">Input Sequence</label>
+          <div class="input-row">
+            <input
+              id="sentence-input"
+              class="text-input"
+              type="text"
+              value="I love Python"
+              placeholder="Enter text to tokenize &amp; score..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="analyze-btn" class="btn" type="button">Analyze</button>
+          </div>
+
+          <div class="specimens-wrap">
+            <span class="field-label">Quick-Test Specimens</span>
+            <div class="chip-list" id="specimen-chips">
+              <button type="button" class="specimen-chip is-active" data-text="I love Python">I love Python</button>
+              <button type="button" class="specimen-chip" data-text="Python love I">Python love I</button>
+              <button type="button" class="specimen-chip" data-text="The capital of France is Paris">The capital of France is Paris</button>
+              <button type="button" class="specimen-chip" data-text="Colorless green ideas sleep furiously">Colorless green ideas sleep furiously</button>
+            </div>
+          </div>
+
+          <!-- Clean Linear Progress Bar -->
+          <div id="progress-panel" class="progress-panel" aria-live="polite">
+            <div class="progress-meta">
+              <span id="progress-file">Initializing transformers runtime...</span>
+              <span id="progress-pct" class="mono">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <!-- Graceful Offline / file:// Notice -->
+          <div id="model-notice" class="notice-box" role="status">
+            <p class="notice-title" id="notice-title">Local Server / Network Required for DistilGPT-2</p>
+            <p id="notice-body">
+              Neural inference loads <code>Xenova/distilgpt2</code> via HTTP/WASM and cannot run directly from <code>file://</code> or offline without a cached model. Serve this file over <code>http://localhost</code> (for example: <code>python3 -m http.server</code>). Modules <strong>03</strong> and <strong>04</strong> below remain 100% interactive offline.
+            </p>
+          </div>
+
+          <!-- Sequence Summary Telemetry -->
+          <div class="telemetry-grid" id="model-telemetry">
+            <div class="telemetry-cell">
+              <div class="telemetry-label">Tokens (N)</div>
+              <div class="telemetry-value" id="tel-tokens">—</div>
+            </div>
+            <div class="telemetry-cell">
+              <div class="telemetry-label">Perplexity (PPL)</div>
+              <div class="telemetry-value is-vermilion" id="tel-ppl">—</div>
+            </div>
+            <div class="telemetry-cell">
+              <div class="telemetry-label">Sum NLL (Nats)</div>
+              <div class="telemetry-value" id="tel-nll">—</div>
+            </div>
+            <div class="telemetry-cell">
+              <div class="telemetry-label">Mean Entropy (Bits/Tok)</div>
+              <div class="telemetry-value" id="tel-bits">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODULE 02 -->
+      <div class="col-right">
+        <div class="module-block">
+          <div class="module-header">
+            <div>
+              <div class="module-heading-wrap">
+                <span class="module-index">02</span>
+                <h2 class="module-title">Token-by-Token Surprisal &amp; Reverse Probability (1/P) Ledger</h2>
+              </div>
+              <p class="module-kicker">Conditioned sequentially from BOS token 50256 (&lt;|endoftext|&gt;)</p>
+            </div>
+            <span class="status-badge mono" id="ledger-seq-badge">Awaiting Run</span>
+          </div>
+
+          <div class="ledger-wrap" id="model-ledger-wrap">
+            <div class="empty-state">
+              Click <strong>Analyze</strong> or press <strong>Enter</strong> in Module 01 to load <code>Xenova/distilgpt2</code> and compute exact token probabilities.
+            </div>
+          </div>
+
+          <!-- Shared Step-by-Step Mathematical Proof Block for Module 02 -->
+          <div id="model-proof-container"></div>
+
+          <!-- Top 8 Next-Token Prediction Bar Chart -->
+          <div class="chart-section" id="next-token-chart" style="display: none;">
+            <div class="chart-header">
+              <span>Next-Token Prediction Distribution (Top 8)</span>
+              <span class="mono" id="next-token-context">P(wₙ₊₁ | sequence)</span>
+            </div>
+            <div class="chart-rows" id="next-token-rows"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BAND 2: MODULE 03 & 04 (CONTROLS) | MODULE 03 LIVE PROOF & LEDGER -->
+    <section class="workstation-band" aria-label="Manual Probability Sandbox and Reverse Solver">
+      <!-- LEFT: MODULE 03 CONTROLS + MODULE 04 SOLVER -->
+      <div class="col-left">
+        <!-- MODULE 03 -->
+        <div class="module-block">
+          <div class="module-header">
+            <div>
+              <div class="module-heading-wrap">
+                <span class="module-index cobalt">03</span>
+                <h2 class="module-title">Manual Probability Sandbox</h2>
+              </div>
+              <p class="module-kicker">Simulated offline lab — drag sliders or edit probabilities at 60fps</p>
+            </div>
+            <span class="status-badge mono" id="sandbox-count-badge">N = 3</span>
+          </div>
+
+          <span class="field-label">Preset Scenarios</span>
+          <div class="presets-grid">
+            <button type="button" class="specimen-chip" data-preset="python">I love Python (0.5, 0.8, 0.2)</button>
+            <button type="button" class="specimen-chip" data-preset="uniform8">Uniform 1/8 (8 tokens @ 0.125 → PPL = 8)</button>
+            <button type="button" class="specimen-chip" data-preset="surprising">One Surprising Word (0.9, 0.9, 0.9, 0.01)</button>
+          </div>
+
+          <span class="field-label">Token Sequence &amp; Assigned Probabilities (0.0001 – 1.0)</span>
+          <div class="sandbox-list" id="sandbox-list"></div>
+
+          <div class="sandbox-actions">
+            <button type="button" class="btn btn-secondary" id="add-token-btn">+ Add Token</button>
+            <span class="sandbox-hint">P ∈ [0.0001, 1.0000]</span>
+          </div>
+        </div>
+
+        <!-- MODULE 04 -->
+        <div class="module-block">
+          <div class="module-header">
+            <div>
+              <div class="module-heading-wrap">
+                <span class="module-index cobalt">04</span>
+                <h2 class="module-title">Reverse Perplexity Solver</h2>
+              </div>
+              <p class="module-kicker">Solve backwards from a Target PPL &amp; Sequence Length N</p>
+            </div>
+          </div>
+
+          <div class="solver-grid">
+            <div>
+              <label class="field-label" for="target-ppl-input">Target Perplexity (PPL)</label>
+              <input
+                id="target-ppl-input"
+                class="num-input"
+                type="number"
+                min="1"
+                max="10000"
+                step="0.1"
+                value="8.0"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="target-n-input">Sequence Length (N)</label>
+              <input
+                id="target-n-input"
+                class="num-input"
+                type="number"
+                min="1"
+                max="50"
+                step="1"
+                value="5"
+              />
+            </div>
+          </div>
+
+          <div class="solver-readout">
+            <div class="solver-readout-row">
+              <span class="solver-readout-label">Required Uniform Token Prob (P = 1 / PPL)</span>
+              <span class="solver-readout-val is-vermilion" id="solver-p-uniform">0.1250 (12.50%)</span>
+            </div>
+            <div class="solver-readout-row">
+              <span class="solver-readout-label">Required Inverse Prob (1 / P = PPL)</span>
+              <span class="solver-readout-val" id="solver-inv-uniform">8.00×</span>
+            </div>
+            <div class="solver-readout-row">
+              <span class="solver-readout-label">N-th Root Scaling (PPL⁻¹/ᴺ &amp; PPL¹/ᴺ)</span>
+              <span class="solver-readout-val" id="solver-nth-root">0.6598 (65.98%) · 1.52×</span>
+            </div>
+            <div class="solver-readout-row">
+              <span class="solver-readout-label">Joint Sequence Product (∏ 1/Pᵢ = PPLᴺ)</span>
+              <span class="solver-readout-val" id="solver-joint-prod">32,768.00</span>
+            </div>
+          </div>
+
+          <p class="solver-note">
+            Because PPL is the geometric mean (∏ 1/Pᵢ)¹/ᴺ, N uniform tokens each require P = 1/PPL to yield Target PPL (giving joint product PPLᴺ). By contrast, setting P = PPL⁻¹/ᴺ sets the product ∏(1/Pᵢ) = PPL.
+          </p>
+
+          <button type="button" class="btn btn-cobalt" id="send-to-sandbox-btn" style="width: 100%;">
+            Send to Manual Sandbox →
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT: LIVE PROOF BLOCK & LEDGER FOR MODULE 03 -->
+      <div class="col-right">
+        <div class="module-block">
+          <div class="module-header">
+            <div>
+              <div class="module-heading-wrap">
+                <span class="module-index cobalt">03 // LIVE</span>
+                <h2 class="module-title">Sandbox Surprisal Breakdown &amp; Mathematical Proof</h2>
+              </div>
+              <p class="module-kicker">Identical log-summed N-th root proof ledger, updated synchronously</p>
+            </div>
+            <span class="status-badge mono" id="sandbox-ppl-badge">PPL: —</span>
+          </div>
+
+          <div class="ledger-wrap" id="sandbox-ledger-wrap"></div>
+          <div id="sandbox-proof-container"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer-strip">
+      <span>ALL COMPUTATION PERFORMED LOCALLY IN BROWSER MEMORY</span>
+      <span>SPACES SHOWN AS ␣ · NEWLINES AS ↵ · TABULAR NUMERALS ENABLED</span>
+    </footer>
+  </div>
+
+  <script type="module">
+    const MODEL_ID = "Xenova/distilgpt2";
+    const START_TOKEN_ID = 50256;
+    const MIN_PROB = 0.0001;
+    const MAX_PROB = 1.0;
+
+    // -------------------------------------------------------------------------
+    // Shared Math & Formatting Utilities
+    // -------------------------------------------------------------------------
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatTokenHtml(rawToken) {
+      if (rawToken === "") return '<span class="token-ws">∅</span>';
+      let out = "";
+      for (const ch of rawToken) {
+        if (ch === " ") {
+          out += '<span class="token-ws">␣</span>';
+        } else if (ch === "\n") {
+          out += '<span class="token-ws">↵</span>';
+        } else if (ch === "\r") {
+          out += '<span class="token-ws">↵</span>';
+        } else if (ch === "\t") {
+          out += '<span class="token-ws">⇥</span>';
+        } else {
+          out += escapeHtml(ch);
+        }
+      }
+      return out;
+    }
+
+    function formatProbability(p) {
+      if (p >= 0.001) return p.toFixed(4);
+      if (p >= 0.00001) return p.toFixed(6);
+      return p.toExponential(2);
+    }
+
+    function formatPercent(p) {
+      const pct = p * 100;
+      if (pct >= 1) return `${pct.toFixed(2)}%`;
+      if (pct >= 0.01) return `${pct.toFixed(3)}%`;
+      return `${pct.toExponential(2)}%`;
+    }
+
+    function formatInverse(inv) {
+      if (!Number.isFinite(inv)) return "∞";
+      if (inv < 100) return `${inv.toFixed(2)}×`;
+      if (inv < 10000) return `${inv.toLocaleString("en-US", { maximumFractionDigits: 1 })}×`;
+      if (inv < 1e7) return `${Math.round(inv).toLocaleString("en-US")}×`;
+      return `${inv.toExponential(2)}×`;
+    }
+
+    function formatNumberClean(val) {
+      if (!Number.isFinite(val)) return "∞";
+      if (val < 10) return val.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+      if (val < 1000) return val.toFixed(2);
+      if (val < 1e9) return val.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      return val.toExponential(3);
+    }
+
+    function formatLargeFromLog(sumLog) {
+      if (sumLog < 709) {
+        const prod = Math.exp(sumLog);
+        if (prod < 1e6) return prod.toLocaleString("en-US", { maximumFractionDigits: 2 });
+        if (prod < 1e9) return prod.toLocaleString("en-US", { maximumFractionDigits: 0 });
+        return prod.toExponential(3);
+      }
+      // Overflow-safe scientific notation when sumLog >= 709
+      const log10Val = sumLog / Math.LN10;
+      const exp = Math.floor(log10Val);
+      const mantissa = Math.pow(10, log10Val - exp);
+      return `${mantissa.toFixed(3)} × 10^${exp}`;
+    }
+
+    function computeSequenceMetrics(items) {
+      const n = items.length;
+      if (n === 0) {
+        return { n: 0, sumLog: 0, ppl: 1, meanBits: 0, maxSurprisal: 1, enriched: [] };
+      }
+
+      let sumLog = 0;
+      let maxSurprisal = 0;
+      const enriched = items.map((item) => {
+        const safeP = Math.max(item.prob, 1e-300);
+        const nll = -Math.log(safeP);
+        const inv = 1 / safeP;
+        sumLog += nll;
+        if (nll > maxSurprisal) maxSurprisal = nll;
+        return { ...item, prob: safeP, nll, inv };
+      });
+
+      const ppl = Math.exp(sumLog / n);
+      const meanBits = (sumLog / n) / Math.LN2;
+      return { n, sumLog, ppl, meanBits, maxSurprisal: Math.max(maxSurprisal, 1e-9), enriched };
+    }
+
+    // -------------------------------------------------------------------------
+    // Shared Token Ledger & Step-by-Step Proof Block Renderer (Modules 02 & 03)
+    // -------------------------------------------------------------------------
+    function renderLedgerTable(container, metrics, showTokenIds = false) {
+      if (metrics.n === 0) {
+        container.innerHTML = `<div class="empty-state">No tokens to evaluate.</div>`;
+        return;
+      }
+
+      const rowsHtml = metrics.enriched
+        .map((row, idx) => {
+          const weightPct = Math.min(100, Math.max(2, (row.nll / metrics.maxSurprisal) * 100));
+          const isOutlier = row.prob < 0.05;
+          const idTag = showTokenIds && row.id !== undefined
+            ? `<span class="token-id-tag">#${row.id}</span>`
+            : "";
+          return `
+            <tr>
+              <td class="col-idx">${String(idx + 1).padStart(2, "0")}</td>
+              <td>
+                <span class="token-pill">${formatTokenHtml(row.token)}</span>${idTag}
+              </td>
+              <td class="col-num">
+                ${formatProbability(row.prob)}
+                <span class="prob-sub">${formatPercent(row.prob)}</span>
+              </td>
+              <td class="col-num">
+                ${formatInverse(row.inv)}
+                <span class="prob-sub">${row.nll.toFixed(3)} nats</span>
+              </td>
+              <td class="col-weight">
+                <div class="micro-bar-track" title="Surprisal weight: ${row.nll.toFixed(3)} nats">
+                  <div class="micro-bar-fill ${isOutlier ? "is-high-surprisal" : ""}" style="width: ${weightPct.toFixed(1)}%;"></div>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      container.innerHTML = `
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th class="col-idx">#</th>
+              <th>Token</th>
+              <th class="col-num">Probability P</th>
+              <th class="col-num">Reverse Prob (1/P)</th>
+              <th class="col-weight">Visual Weight</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+
+    function renderProofBlock(container, metrics, contextLabel) {
+      if (metrics.n === 0) {
+        container.innerHTML = "";
+        return;
+      }
+
+      const maxTermsToShow = 6;
+      const factorStrings = metrics.enriched
+        .slice(0, maxTermsToShow)
+        .map((r) => formatNumberClean(r.inv));
+      const ellipsis = metrics.n > maxTermsToShow ? " × …" : "";
+      const chainExpression = `(${factorStrings.join(" × ")}${ellipsis})`;
+      const productDisplay = formatLargeFromLog(metrics.sumLog);
+      const pplDisplay = metrics.ppl < 1000
+        ? metrics.ppl.toFixed(2)
+        : formatNumberClean(metrics.ppl);
+
+      container.innerHTML = `
+        <div class="proof-block">
+          <div class="proof-header">
+            <span>Step-by-Step Mathematical Proof</span>
+            <span class="mono">${escapeHtml(contextLabel)}</span>
+          </div>
+          <div class="proof-steps">
+            <div class="proof-step">
+              <span class="proof-step-num">01</span>
+              <div>
+                <div class="proof-step-label">Product of 1/P Values (via exp(∑ −ln Pᵢ))</div>
+                <div class="proof-math">${chainExpression} = <strong>${productDisplay}</strong></div>
+              </div>
+            </div>
+            <div class="proof-step">
+              <span class="proof-step-num">02</span>
+              <div>
+                <div class="proof-step-label">Token Count</div>
+                <div class="proof-math">N = <strong>${metrics.n}</strong></div>
+              </div>
+            </div>
+            <div class="proof-step">
+              <span class="proof-step-num">03</span>
+              <div>
+                <div class="proof-step-label">N-th Root Perplexity</div>
+                <div class="proof-math">(${productDisplay})^(1/${metrics.n}) = <span class="ppl-highlight">${pplDisplay}</span></div>
+              </div>
+            </div>
+            <div class="proof-step">
+              <span class="proof-step-num">04</span>
+              <div>
+                <div class="proof-step-label">Intuitive Plain-English Translation</div>
+                <div class="proof-translation">
+                  On average, the model was as uncertain as choosing uniformly among <strong>${pplDisplay}</strong> equally likely tokens.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // Module 01 & 02: DistilGPT-2 Browser Inference Engine
+    // -------------------------------------------------------------------------
+    const sentenceInput = document.getElementById("sentence-input");
+    const analyzeBtn = document.getElementById("analyze-btn");
+    const specimenChips = document.querySelectorAll("#specimen-chips .specimen-chip");
+    const statusBadge = document.getElementById("model-status-badge");
+    const statusText = document.getElementById("model-status-text");
+    const progressPanel = document.getElementById("progress-panel");
+    const progressFile = document.getElementById("progress-file");
+    const progressPct = document.getElementById("progress-pct");
+    const progressFill = document.getElementById("progress-fill");
+    const modelNotice = document.getElementById("model-notice");
+    const noticeTitle = document.getElementById("notice-title");
+    const noticeBody = document.getElementById("notice-body");
+
+    const telTokens = document.getElementById("tel-tokens");
+    const telPpl = document.getElementById("tel-ppl");
+    const telNll = document.getElementById("tel-nll");
+    const telBits = document.getElementById("tel-bits");
+
+    const modelLedgerWrap = document.getElementById("model-ledger-wrap");
+    const modelProofContainer = document.getElementById("model-proof-container");
+    const ledgerSeqBadge = document.getElementById("ledger-seq-badge");
+    const nextTokenChart = document.getElementById("next-token-chart");
+    const nextTokenRows = document.getElementById("next-token-rows");
+    const nextTokenContext = document.getElementById("next-token-context");
+
+    let transformersLib = null;
+    let tokenizerInstance = null;
+    let modelInstance = null;
+    let loadingPromise = null;
+    let isAnalyzing = false;
+
+    const fileProgressMap = new Map();
+
+    function setModelStatus(state, label) {
+      statusBadge.classList.remove("is-loading", "is-ready", "is-offline");
+      if (state) statusBadge.classList.add(state);
+      statusText.textContent = label;
+    }
+
+    function updateProgressBar(data) {
+      if (!data) return;
+      progressPanel.classList.add("is-visible");
+
+      const fileKey = data.file || "runtime";
+      if (data.status === "initiate") {
+        fileProgressMap.set(fileKey, { loaded: 0, total: 1, progress: 0 });
+      } else if (data.status === "progress") {
+        const pct = typeof data.progress === "number" ? data.progress : 0;
+        const loaded = typeof data.loaded === "number" ? data.loaded : pct;
+        const total = typeof data.total === "number" && data.total > 0 ? data.total : 100;
+        fileProgressMap.set(fileKey, { loaded, total, progress: pct });
+        progressFile.textContent = `Loading ${fileKey}`;
+      } else if (data.status === "done") {
+        const prev = fileProgressMap.get(fileKey);
+        const total = prev && prev.total > 1 ? prev.total : 100;
+        fileProgressMap.set(fileKey, { loaded: total, total, progress: 100 });
+      }
+
+      let sumLoaded = 0;
+      let sumTotal = 0;
+      for (const entry of fileProgressMap.values()) {
+        sumLoaded += entry.loaded;
+        sumTotal += entry.total;
+      }
+      const overallPct = sumTotal > 0 ? Math.min(100, (sumLoaded / sumTotal) * 100) : 0;
+      progressFill.style.width = `${overallPct.toFixed(1)}%`;
+      progressPct.textContent = `${overallPct.toFixed(0)}%`;
+    }
+
+    function showNotice(title, htmlBody) {
+      noticeTitle.textContent = title;
+      noticeBody.innerHTML = htmlBody;
+      modelNotice.classList.add("is-visible");
+    }
+
+    function hideNotice() {
+      modelNotice.classList.remove("is-visible");
+    }
+
+    // Check file:// protocol proactively
+    if (window.location.protocol === "file:") {
+      setModelStatus("is-offline", "file:// Mode");
+      showNotice(
+        "Local HTTP Server Required for DistilGPT-2",
+        'This page was opened via <code>file://</code>. Browser WASM/ONNX workers and Hugging Face model downloads require an HTTP origin such as <code>http://localhost</code> (e.g., <code>python3 -m http.server 8000</code>) and internet access. Modules <strong>03</strong> and <strong>04</strong> work fully offline right now.'
+      );
+    }
+
+    async function ensureModelLoaded() {
+      if (tokenizerInstance && modelInstance) return;
+      if (loadingPromise) return loadingPromise;
+
+      loadingPromise = (async () => {
+        setModelStatus("is-loading", "Loading Q8");
+        fileProgressMap.clear();
+        progressPanel.classList.add("is-visible");
+        progressFile.textContent = "Importing @huggingface/transformers@3...";
+        progressFill.style.width = "4%";
+        progressPct.textContent = "4%";
+
+        transformersLib = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3");
+        const { AutoTokenizer, AutoModelForCausalLM } = transformersLib;
+
+        tokenizerInstance = await AutoTokenizer.from_pretrained(MODEL_ID, {
+          progress_callback: updateProgressBar,
+        });
+
+        modelInstance = await AutoModelForCausalLM.from_pretrained(MODEL_ID, {
+          dtype: "q8",
+          progress_callback: updateProgressBar,
+        });
+
+        progressFill.style.width = "100%";
+        progressPct.textContent = "100%";
+        progressFile.textContent = "Xenova/distilgpt2 (q8) ready";
+        setModelStatus("is-ready", "Ready");
+        setTimeout(() => {
+          progressPanel.classList.remove("is-visible");
+        }, 700);
+      })();
+
+      try {
+        await loadingPromise;
+      } catch (err) {
+        loadingPromise = null;
+        tokenizerInstance = null;
+        modelInstance = null;
+        progressPanel.classList.remove("is-visible");
+        throw err;
+      }
+    }
+
+    // Numerically stable logSoftmax over vocabulary slice V
+    function computeSliceLogSoftmax(logitsData, offset, vocabSize) {
+      let maxVal = -Infinity;
+      const end = offset + vocabSize;
+      for (let v = offset; v < end; v++) {
+        const val = logitsData[v];
+        if (val > maxVal) maxVal = val;
+      }
+      let sumExp = 0;
+      for (let v = offset; v < end; v++) {
+        sumExp += Math.exp(logitsData[v] - maxVal);
+      }
+      const logZ = maxVal + Math.log(sumExp);
+      return { logZ, maxVal };
+    }
+
+    function getTopKCandidates(logitsData, offset, vocabSize, k = 8) {
+      const { logZ } = computeSliceLogSoftmax(logitsData, offset, vocabSize);
+      // Track top-k via small sorted insertion array
+      const top = [];
+      for (let id = 0; id < vocabSize; id++) {
+        const logit = logitsData[offset + id];
+        if (top.length < k || logit > top[top.length - 1].logit) {
+          top.push({ id, logit });
+          top.sort((a, b) => b.logit - a.logit);
+          if (top.length > k) top.pop();
+        }
+      }
+      return top.map((entry) => ({
+        id: entry.id,
+        prob: Math.exp(entry.logit - logZ),
+      }));
+    }
+
+    function renderNextTokenChart(candidates, tokenCount) {
+      const maxProb = candidates.length > 0 ? candidates[0].prob : 1;
+      nextTokenContext.textContent = `P(w${tokenCount + 1} | w1..w${tokenCount})`;
+      nextTokenRows.innerHTML = candidates
+        .map((item, idx) => {
+          const isTop = idx === 0;
+          const barWidth = maxProb > 0 ? (item.prob / maxProb) * 100 : 0;
+          return `
+            <div class="chart-row ${isTop ? "is-top" : ""}">
+              <span class="chart-rank">${String(idx + 1).padStart(2, "0")}</span>
+              <div class="chart-token-cell">
+                <span class="token-pill">${formatTokenHtml(item.token)}</span>
+              </div>
+              <div class="chart-bar-track">
+                <div class="chart-bar-fill" style="width: ${barWidth.toFixed(1)}%;"></div>
+              </div>
+              <span class="chart-val">${formatProbability(item.prob)} (${formatPercent(item.prob)})</span>
+            </div>
+          `;
+        })
+        .join("");
+      nextTokenChart.style.display = "block";
+    }
+
+    async function analyzeSentence() {
+      const text = sentenceInput.value;
+      if (!text || text.length === 0) {
+        showNotice(
+          "Empty Input",
+          "Please enter at least one character or choose a specimen sequence above."
+        );
+        return;
+      }
+
+      if (window.location.protocol === "file:") {
+        showNotice(
+          "Local HTTP Server Required for DistilGPT-2",
+          'Cannot fetch <code>Xenova/distilgpt2</code> from <code>file://</code>. Start a local server (for example: <code>python3 -m http.server 8000</code>) and open <code>http://localhost:8000</code>. Modules <strong>03</strong> and <strong>04</strong> remain fully operational.'
+        );
+        return;
+      }
+
+      if (isAnalyzing) return;
+      isAnalyzing = true;
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = "Running...";
+      hideNotice();
+
+      try {
+        await ensureModelLoaded();
+        setModelStatus("is-loading", "Inferring");
+
+        const { Tensor } = transformersLib;
+        const encoded = await tokenizerInstance(text, { add_special_tokens: false });
+        const rawIds = Array.from(encoded.input_ids.data, Number);
+
+        if (rawIds.length === 0) {
+          showNotice("No Tokens Produced", "The tokenizer produced 0 tokens for the given input.");
+          setModelStatus("is-ready", "Ready");
+          return;
+        }
+
+        // Prepend START_TOKEN_ID (50256) so token 0 receives a true conditional probability
+        const fullIds = [START_TOKEN_ID, ...rawIds];
+        const seqLen = fullIds.length;
+
+        const inputIdsTensor = new Tensor(
+          "int64",
+          BigInt64Array.from(fullIds, (id) => BigInt(id)),
+          [1, seqLen]
+        );
+        const attentionMaskTensor = new Tensor(
+          "int64",
+          BigInt64Array.from({ length: seqLen }, () => 1n),
+          [1, seqLen]
+        );
+
+        const outputs = await modelInstance({
+          input_ids: inputIdsTensor,
+          attention_mask: attentionMaskTensor,
+        });
+
+        const logits = outputs.logits;
+        const dims = logits.dims; // [1, seqLen, vocabSize]
+        const vocabSize = dims[dims.length - 1];
+        const logitsData = logits.data;
+
+        const tokenResults = [];
+        for (let k = 0; k < rawIds.length; k++) {
+          const offset = k * vocabSize;
+          const targetId = rawIds[k];
+          const { logZ } = computeSliceLogSoftmax(logitsData, offset, vocabSize);
+          const logProb = logitsData[offset + targetId] - logZ;
+          const prob = Math.exp(logProb);
+          const decoded = tokenizerInstance.decode([targetId], { skip_special_tokens: false });
+          tokenResults.push({
+            id: targetId,
+            token: decoded,
+            prob,
+          });
+        }
+
+        const metrics = computeSequenceMetrics(tokenResults);
+
+        // Update Telemetry
+        telTokens.textContent = String(metrics.n);
+        telPpl.textContent = metrics.ppl < 1000 ? metrics.ppl.toFixed(2) : formatNumberClean(metrics.ppl);
+        telNll.textContent = metrics.sumLog.toFixed(3);
+        telBits.textContent = metrics.meanBits.toFixed(3);
+
+        // Update Module 02 Ledger & Proof
+        ledgerSeqBadge.textContent = `${metrics.n} Tokens · BOS=50256`;
+        renderLedgerTable(modelLedgerWrap, metrics, true);
+        renderProofBlock(modelProofContainer, metrics, "DistilGPT-2 Q8");
+
+        // Top 8 Next-Token Predictions from final position (seqLen - 1)
+        const finalOffset = (seqLen - 1) * vocabSize;
+        const topCandidates = getTopKCandidates(logitsData, finalOffset, vocabSize, 8).map((c) => ({
+          ...c,
+          token: tokenizerInstance.decode([c.id], { skip_special_tokens: false }),
+        }));
+        renderNextTokenChart(topCandidates, rawIds.length);
+
+        setModelStatus("is-ready", "Ready");
+      } catch (err) {
+        console.error("DistilGPT-2 inference failed:", err);
+        setModelStatus("is-offline", "Offline / Blocked");
+        showNotice(
+          "DistilGPT-2 Unavailable",
+          `Could not load or execute <code>Xenova/distilgpt2</code> (${escapeHtml(err.message || "Network or WASM error")}). Ensure you are running on <code>http://localhost</code> with internet access (or cached weights). Modules <strong>03</strong> and <strong>04</strong> remain 100% interactive.`
+        );
+      } finally {
+        isAnalyzing = false;
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Analyze";
+      }
+    }
+
+    analyzeBtn.addEventListener("click", analyzeSentence);
+    sentenceInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        analyzeSentence();
+      }
+    });
+
+    sentenceInput.addEventListener("input", () => {
+      specimenChips.forEach((chip) => {
+        chip.classList.toggle("is-active", chip.dataset.text === sentenceInput.value);
+      });
+    });
+
+    specimenChips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        sentenceInput.value = chip.dataset.text;
+        specimenChips.forEach((c) => c.classList.remove("is-active"));
+        chip.classList.add("is-active");
+        analyzeSentence();
+      });
+    });
+
+    // -------------------------------------------------------------------------
+    // Module 03: Manual Probability Sandbox (Simulated Lab)
+    // -------------------------------------------------------------------------
+    const PRESETS = {
+      python: [
+        { token: "I", prob: 0.5 },
+        { token: " love", prob: 0.8 },
+        { token: " Python", prob: 0.2 },
+      ],
+      uniform8: Array.from({ length: 8 }, (_, idx) => ({
+        token: `tok_${idx + 1}`,
+        prob: 0.125,
+      })),
+      surprising: [
+        { token: "The", prob: 0.9 },
+        { token: " sun", prob: 0.9 },
+        { token: " rose", prob: 0.9 },
+        { token: " purple", prob: 0.01 },
+      ],
+    };
+
+    let sandboxTokens = PRESETS.python.map((item) => ({ ...item }));
+
+    const sandboxListEl = document.getElementById("sandbox-list");
+    const addTokenBtn = document.getElementById("add-token-btn");
+    const sandboxCountBadge = document.getElementById("sandbox-count-badge");
+    const sandboxPplBadge = document.getElementById("sandbox-ppl-badge");
+    const sandboxLedgerWrap = document.getElementById("sandbox-ledger-wrap");
+    const sandboxProofContainer = document.getElementById("sandbox-proof-container");
+    const presetButtons = document.querySelectorAll("[data-preset]");
+
+    function clampProb(val) {
+      if (!Number.isFinite(val)) return MIN_PROB;
+      return Math.min(MAX_PROB, Math.max(MIN_PROB, val));
+    }
+
+    function updateSandboxReadouts() {
+      const metrics = computeSequenceMetrics(sandboxTokens);
+      sandboxCountBadge.textContent = `N = ${metrics.n}`;
+      sandboxPplBadge.textContent = `PPL: ${metrics.ppl < 1000 ? metrics.ppl.toFixed(2) : formatNumberClean(metrics.ppl)}`;
+      renderLedgerTable(sandboxLedgerWrap, metrics, false);
+      renderProofBlock(sandboxProofContainer, metrics, "Manual Sandbox");
+    }
+
+    function renderSandboxRows() {
+      const canRemove = sandboxTokens.length > 1;
+      sandboxListEl.innerHTML = sandboxTokens
+        .map(
+          (item, idx) => `
+            <div class="sandbox-row" data-idx="${idx}">
+              <span class="sandbox-idx">${String(idx + 1).padStart(2, "0")}</span>
+              <input
+                type="text"
+                class="sandbox-token-input"
+                data-role="token-name"
+                value="${escapeHtml(item.token)}"
+                aria-label="Token ${idx + 1} label"
+              />
+              <input
+                type="range"
+                class="prob-slider"
+                data-role="prob-slider"
+                min="${MIN_PROB}"
+                max="${MAX_PROB}"
+                step="0.0001"
+                value="${item.prob}"
+                aria-label="Token ${idx + 1} probability slider"
+              />
+              <input
+                type="number"
+                class="sandbox-num-input"
+                data-role="prob-number"
+                min="${MIN_PROB}"
+                max="${MAX_PROB}"
+                step="0.0001"
+                value="${Number(item.prob.toFixed(4))}"
+                aria-label="Token ${idx + 1} probability value"
+              />
+              <button
+                type="button"
+                class="remove-btn"
+                data-role="remove-token"
+                title="Remove token"
+                ${canRemove ? "" : "disabled"}
+              >×</button>
+            </div>
+          `
+        )
+        .join("");
+
+      updateSandboxReadouts();
+    }
+
+    // Event delegation for 60fps zero-re-render slider dragging & typing
+    sandboxListEl.addEventListener("input", (e) => {
+      const row = e.target.closest(".sandbox-row");
+      if (!row) return;
+      const idx = Number(row.dataset.idx);
+      const role = e.target.dataset.role;
+
+      if (role === "token-name") {
+        sandboxTokens[idx].token = e.target.value;
+        updateSandboxReadouts();
+      } else if (role === "prob-slider") {
+        const val = clampProb(parseFloat(e.target.value));
+        sandboxTokens[idx].prob = val;
+        const numInput = row.querySelector('[data-role="prob-number"]');
+        if (numInput) numInput.value = Number(val.toFixed(4));
+        updateSandboxReadouts();
+      } else if (role === "prob-number") {
+        const raw = parseFloat(e.target.value);
+        if (Number.isFinite(raw)) {
+          const val = clampProb(raw);
+          sandboxTokens[idx].prob = val;
+          const slider = row.querySelector('[data-role="prob-slider"]');
+          if (slider) slider.value = val;
+          updateSandboxReadouts();
+        }
+      }
+    });
+
+    sandboxListEl.addEventListener("change", (e) => {
+      if (e.target.dataset.role === "prob-number") {
+        const row = e.target.closest(".sandbox-row");
+        if (!row) return;
+        const idx = Number(row.dataset.idx);
+        const val = clampProb(parseFloat(e.target.value));
+        sandboxTokens[idx].prob = val;
+        e.target.value = Number(val.toFixed(4));
+        const slider = row.querySelector('[data-role="prob-slider"]');
+        if (slider) slider.value = val;
+        updateSandboxReadouts();
+      }
+    });
+
+    sandboxListEl.addEventListener("click", (e) => {
+      if (e.target.dataset.role === "remove-token") {
+        if (sandboxTokens.length <= 1) return;
+        const row = e.target.closest(".sandbox-row");
+        const idx = Number(row.dataset.idx);
+        sandboxTokens.splice(idx, 1);
+        renderSandboxRows();
+      }
+    });
+
+    addTokenBtn.addEventListener("click", () => {
+      sandboxTokens.push({ token: ` tok_${sandboxTokens.length + 1}`, prob: 0.5 });
+      renderSandboxRows();
+    });
+
+    presetButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.preset;
+        if (!PRESETS[key]) return;
+        presetButtons.forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        sandboxTokens = PRESETS[key].map((item) => ({ ...item }));
+        renderSandboxRows();
+      });
+    });
+
+    // -------------------------------------------------------------------------
+    // Module 04: Reverse Perplexity Solver
+    // -------------------------------------------------------------------------
+    const targetPplInput = document.getElementById("target-ppl-input");
+    const targetNInput = document.getElementById("target-n-input");
+    const solverPUniform = document.getElementById("solver-p-uniform");
+    const solverInvUniform = document.getElementById("solver-inv-uniform");
+    const solverNthRoot = document.getElementById("solver-nth-root");
+    const solverJointProd = document.getElementById("solver-joint-prod");
+    const sendToSandboxBtn = document.getElementById("send-to-sandbox-btn");
+
+    function computeReverseSolver() {
+      const rawPpl = parseFloat(targetPplInput.value);
+      const rawN = parseInt(targetNInput.value, 10);
+      const ppl = Number.isFinite(rawPpl) ? Math.min(10000, Math.max(1, rawPpl)) : 1;
+      const n = Number.isFinite(rawN) ? Math.min(50, Math.max(1, rawN)) : 1;
+
+      const pUniform = 1 / ppl;
+      const invUniform = ppl;
+      const pNth = Math.pow(ppl, -1 / n);
+      const invNth = Math.pow(ppl, 1 / n);
+      const jointLog = n * Math.log(ppl);
+
+      solverPUniform.textContent = `${formatProbability(pUniform)} (${formatPercent(pUniform)})`;
+      solverInvUniform.textContent = formatInverse(invUniform);
+      solverNthRoot.textContent = `${formatProbability(pNth)} (${formatPercent(pNth)}) · ${formatInverse(invNth)}`;
+      solverJointProd.textContent = formatLargeFromLog(jointLog);
+
+      return { ppl, n, pUniform };
+    }
+
+    targetPplInput.addEventListener("input", computeReverseSolver);
+    targetNInput.addEventListener("input", computeReverseSolver);
+
+    sendToSandboxBtn.addEventListener("click", () => {
+      const { n, pUniform } = computeReverseSolver();
+      const clamped = clampProb(pUniform);
+      presetButtons.forEach((b) => b.classList.remove("is-active"));
+      sandboxTokens = Array.from({ length: n }, (_, idx) => ({
+        token: `tok_${idx + 1}`,
+        prob: clamped,
+      }));
+      renderSandboxRows();
+      document.getElementById("sandbox-proof-container").scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    });
+
+    // Initial renders for Modules 03 and 04
+    presetButtons[0].classList.add("is-active");
+    renderSandboxRows();
+    computeReverseSolver();
+  </script>
+</body>
+</html>
